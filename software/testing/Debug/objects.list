@@ -1,3 +1,6 @@
+"./Core/Src/Drivers/ADC/ADC.o"
+"./Core/Src/Drivers/E32_900T20D/E32_900T20D.o"
+"./Core/Src/Drivers/NEOM8N/NEOM8N.o"
 "./Core/Src/Drivers/WS2812/WS2812.o"
 "./Core/Src/main.o"
 "./Core/Src/stm32f4xx_hal_msp.o"

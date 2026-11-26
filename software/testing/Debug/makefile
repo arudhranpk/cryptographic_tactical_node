@@ -12,6 +12,9 @@ RM := rm -rf
 -include Drivers/STM32F4xx_HAL_Driver/Src/subdir.mk
 -include Core/Startup/subdir.mk
 -include Core/Src/Drivers/WS2812/subdir.mk
+-include Core/Src/Drivers/NEOM8N/subdir.mk
+-include Core/Src/Drivers/E32_900T20D/subdir.mk
+-include Core/Src/Drivers/ADC/subdir.mk
 -include Core/Src/subdir.mk
 -include objects.mk
 
@@ -62,7 +65,7 @@ main-build: testing.elf secondary-outputs
 
 # Tool invocations
 testing.elf testing.map: $(OBJS) $(USER_OBJS) /home/arudhranpk/OneDrive/College/Sem7/project/cryptographic_tactical_node/software/testing/STM32F411CEUX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "testing.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/home/arudhranpk/OneDrive/College/Sem7/project/cryptographic_tactical_node/software/testing/STM32F411CEUX_FLASH.ld" --specs=nosys.specs -Wl,-Map="testing.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+	arm-none-eabi-gcc -o "testing.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/home/arudhranpk/OneDrive/College/Sem7/project/cryptographic_tactical_node/software/testing/STM32F411CEUX_FLASH.ld" --specs=nosys.specs -Wl,-Map="testing.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -u _printf_float -u _scanf_float -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 

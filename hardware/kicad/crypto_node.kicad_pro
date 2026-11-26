@@ -178,6 +178,7 @@
         {
           "td_allow_use_two_tracks": true,
           "td_curve_segcount": 1,
+          "td_enabled": false,
           "td_height_ratio": 1.0,
           "td_length_ratio": 0.5,
           "td_maxheight": 2.0,
@@ -189,6 +190,7 @@
         {
           "td_allow_use_two_tracks": true,
           "td_curve_segcount": 1,
+          "td_enabled": false,
           "td_height_ratio": 1.0,
           "td_length_ratio": 0.5,
           "td_maxheight": 2.0,
@@ -200,6 +202,7 @@
         {
           "td_allow_use_two_tracks": true,
           "td_curve_segcount": 1,
+          "td_enabled": false,
           "td_height_ratio": 1.0,
           "td_length_ratio": 0.5,
           "td_maxheight": 2.0,
@@ -491,6 +494,7 @@
       "pin_to_pin": "error",
       "power_pin_not_driven": "error",
       "same_local_global_label": "warning",
+      "same_local_global_power": "warning",
       "similar_label_and_power": "warning",
       "similar_labels": "warning",
       "similar_power": "warning",
@@ -538,8 +542,8 @@
     "meta": {
       "version": 5
     },
-    "net_colors": null,
-    "netclass_assignments": null,
+    "net_colors": {},
+    "netclass_assignments": {},
     "netclass_patterns": []
   },
   "pcbnew": {
@@ -548,7 +552,7 @@
       "netlist": "",
       "plot": "../viewable/",
       "specctra_dsn": "",
-      "step": "",
+      "step": "cad_files/crypto_node.step",
       "vrml": ""
     },
     "page_layout_descr_file": ""
@@ -785,7 +789,7 @@
         "uuid": "6c72b0cb-17b9-42a6-811c-297d0c354af3"
       }
     ],
-    "used_designators": "NT1-5,H1-8,BT1-2,D1-11,U1-10,C1-50,C67,#FLG1-12,JP1-6,TP1-3,R1-37,R39,S1-4,SW1-2,L1-3,FB1,Y1-4,#PWR1-104,#PWR113-114,#PWR121-122,#PWR143-144,F1-2,Q1-2,J1-6,J19",
+    "used_designators": "#FLG1-12,#PWR1-104,#PWR113-114,#PWR121-122,#PWR143-144,BT1-2,C1-50,C67,D1-11,F1-2,FB1,H1-8,J1-6,J19,JP1-6,L1-3,NT1-5,Q1-2,R1-37,R39,S1-4,SW1-2,TP1-3,U1-10,Y1-4",
     "variants": []
   },
   "sheets": [

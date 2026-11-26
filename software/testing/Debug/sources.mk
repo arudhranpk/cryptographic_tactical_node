@@ -22,6 +22,9 @@ C_DEPS :=
 
 # Every subdirectory with source files must be described here
 SUBDIRS := \
+Core/Src/Drivers/ADC \
+Core/Src/Drivers/E32_900T20D \
+Core/Src/Drivers/NEOM8N \
 Core/Src/Drivers/WS2812 \
 Core/Src \
 Core/Startup \

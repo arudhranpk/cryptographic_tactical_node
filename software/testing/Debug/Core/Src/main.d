@@ -32,7 +32,9 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim_ex.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h \
- ../Core/Src/Drivers/WS2812/WS2812.h
+ ../Core/Src/Drivers/E32_900T20D/E32_900T20D.h \
+ ../Core/Src/Drivers/WS2812/WS2812.h ../Core/Src/Drivers/ADC/ADC.h \
+ ../Core/Src/Drivers/NEOM8N/NEOM8N.h
 ../Core/Inc/main.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h:
 ../Core/Inc/stm32f4xx_hal_conf.h:
@@ -67,4 +69,7 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_tim_ex.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h:
+../Core/Src/Drivers/E32_900T20D/E32_900T20D.h:
 ../Core/Src/Drivers/WS2812/WS2812.h:
+../Core/Src/Drivers/ADC/ADC.h:
+../Core/Src/Drivers/NEOM8N/NEOM8N.h:

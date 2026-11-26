@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "project": "crypto_node.kicad_pro",
+  "current": "2026-11-05_1541",
+  "runs": {
+    "2026-11-05_1541": {
+      "source_hashes": {
+        "crypto_node.kicad_sch": "sha256:6734a57a67dee90993c89dffb3f2d426c14559ac3254dabbf3c4d6a0266da47d",
+        "crypto_node.kicad_pcb": "sha256:36561af157d1f9b04322d4d6888bb80592ef7ec060c8cdb5272cee1273e70b67",
+        "schematic.json": "sha256:aef806116d7589f5ca43bc57a467f09f2d1dc15ebf72dc66e296e177ad5e6efb",
+        "pcb.json": "sha256:1c51711684fb345cc0c64dbcfcbdfc199bd3f93233eca7a6ba279b3528de4ab8"
+      },
+      "outputs": {
+        "schematic": "schematic.json",
+        "pcb": "pcb.json",
+        "gerber": "gerber.json",
+        "cross_analysis": "cross_analysis.json",
+        "emc": "emc.json",
+        "spice": "spice.json",
+        "thermal": "thermal.json"
+      },
+      "scripts": {
+        "schematic": "analyze_schematic.py crypto_node.kicad_sch"
+      },
+      "generated": "2026-11-05T15:42:55+05:30",
+      "pinned": false
+    }
+  }
+}

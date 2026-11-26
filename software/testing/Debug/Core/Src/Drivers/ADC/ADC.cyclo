@@ -1,0 +1,2 @@
+../Core/Src/Drivers/ADC/ADC.c:3:19:ADC_init	2
+../Core/Src/Drivers/ADC/ADC.c:11:19:ADC_read_voltage	1

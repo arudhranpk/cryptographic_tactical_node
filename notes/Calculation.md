@@ -49,18 +49,18 @@ gps_sleep = 15uA
 quiescent = 250uA
 bat_sleep_current = stm32_sleep + crypt_sleep + lora_sleep + gps_sleep + quiescent to mA
 
-# Tactical duty cycle (1s active every 20s = 5% duty cycle)
+# Continuous 100% duty cycle (Every 1s: GPS data acquisition + SE050 encryption + LoRA TX)
 t_active = 1s
-t_sleep = 19s
+t_sleep = 0s
 duty_cycle = t_active / (t_active + t_sleep)
 
-# Average battery current
+# Average battery current at 100% duty cycle
 bat_avg_current = (duty_cycle * bat_nom_current) + ((1 - duty_cycle) * bat_sleep_current) to mA
 
 # Usable capacity factor due to 6.8V buck dropout (approx 75% usable capacity)
 usable_capacity = battery_capacity * 0.75 to mAh
 
-# Battery lifetime with 2S 2600mAh 18650
+# Battery lifetime with 2S 2600mAh 18650 at continuous 100% duty cycle (1s cycle)
 continuous_runtime = usable_capacity / bat_nom_current to hr
 tactical_runtime = usable_capacity / bat_avg_current to hr
 tactical_days = tactical_runtime to day
@@ -79,4 +79,3 @@ usb_active_power = volt_usb * usb_active_current to W
 # LDO headroom: 4.60V rail - 3.3V out = 1.30V (TLV74333 dropout is only 125mV at 300mA)
 ldo_headroom = volt_5v_rail - 3.3V to V
 ```
-

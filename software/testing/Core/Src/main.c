@@ -2,17 +2,7 @@
 /**
   ******************************************************************************
   * @file           : main.c
-  * @brief          : Main program body
-  ******************************************************************************
-  * @attention
-  *
-  * Copyright (c) 2026 STMicroelectronics.
-  * All rights reserved.
-  *
-  * This software is licensed under terms that can be found in the LICENSE file
-  * in the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.
-  *
+  * @brief          : Tactical node transmitter program
   ******************************************************************************
   */
 /* USER CODE END Header */
@@ -21,19 +11,49 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "Drivers/E32_900T20D/E32_900T20D.h"
 #include "Drivers/WS2812/WS2812.h"
-#include <stdio.h>
+#include "Drivers/ADC/ADC.h"
+#include "Drivers/NEOM8N/NEOM8N.h"
 #include <string.h>
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+typedef struct __attribute__((packed)) {
+    uint16_t seq_num;       // Packet sequence counter
+    uint8_t  fix_status;    // 0 = No Fix, 1 = 2D/3D Fix, 2 = DGPS
+    uint8_t  satellites;    // Number of satellites tracked
+    float    latitude;      // Latitude in decimal degrees
+    float    longitude;     // Longitude in decimal degrees
+    float    altitude;      // Altitude in meters MSL
+    uint16_t speed_0_1_kmh; // Speed in 0.1 km/h (e.g. 152 = 15.2 km/h)
+    uint8_t  flags;         // Status flags (bit 0: fix valid)
+} Telemetry_Payload_t;      // Exactly 19 bytes
 
+_Static_assert(sizeof(Telemetry_Payload_t) == 19, "Telemetry_Payload_t must be exactly 19 bytes");
+
+typedef struct __attribute__((packed)) {
+    uint8_t             target_addh; // 0x00
+    uint8_t             target_addl; // 0x01
+    uint8_t             target_chan; // 0x06
+    Telemetry_Payload_t payload;     // 19 bytes
+} Telemetry_Packet_t;                // Exactly 22 bytes
+
+_Static_assert(sizeof(Telemetry_Packet_t) == 22, "Telemetry_Packet_t must be exactly 22 bytes");
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define SE050_I2C_ADDR_7BIT   0x48
 
+#define LORA_M0_PIN           GPIO_PIN_15
+#define LORA_M0_PORT          GPIOB
+#define LORA_M1_PIN           GPIO_PIN_14
+#define LORA_M1_PORT          GPIOB
+#define LORA_AUX_PIN          GPIO_PIN_5
+#define LORA_AUX_PORT         GPIOB
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -51,9 +71,18 @@ DMA_HandleTypeDef hdma_tim3_ch4_up;
 
 UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
+DMA_HandleTypeDef hdma_usart1_rx;
 
 /* USER CODE BEGIN PV */
+uint8_t           se050_detected = 0;
 
+E32_Handle_t      e32_lora;
+ADC_Handle_t      adc_batt;
+WS2812_Handle_t   ws2812;
+NEOM8N_Handle_t   neom8n;
+
+uint16_t          packet_seq = 0;
+uint32_t          last_telemetry_tx = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -71,78 +100,7 @@ static void MX_TIM3_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-#include <stdio.h>
-#include <string.h>
 
-// Map printf to UART2 (PC)
-int _write(int file, char *ptr, int len) 
-{
-    HAL_UART_Transmit(&huart2, (uint8_t*)ptr, len, HAL_MAX_DELAY);
-    return len;
-}
-
-// Global variables to store your metrics for the rest of your project
-char gps_time[15] = "000000";
-char gps_lat[20]  = "0.0";
-char gps_lon[20]  = "0.0";
-char gps_alt[15]  = "0.0";
-char gps_sats[5]  = "0";
-char gps_fix[5]   = "0";
-char gps_hdop[10] = "0.0";
-
-// Function to safely extract data from NMEA sentences
-void parse_nmea(char *sentence) 
-{
-    // We parse the GGA sentence, which holds the 3D position, altitude, and fix data
-    if (strncmp(sentence, "$GNGGA", 6) == 0 || strncmp(sentence, "$GPGGA", 6) == 0) 
-    {
-        char *fields[20];
-        int field_cnt = 0;
-        fields[field_cnt++] = sentence;
-        
-        // Split sentence by commas manually. (strtok is bad here because it skips empty ",,")
-        for (char *p = sentence; *p; p++) 
-        {
-            if (*p == ',') 
-            {
-                *p = '\0'; 
-                fields[field_cnt++] = p + 1;
-                if (field_cnt >= 20) break;
-            }
-        }
-        
-        // Ensure we got enough fields before reading them
-        if (field_cnt > 9) 
-        {
-            strcpy(gps_time, fields[1]);
-            
-            // Format Lat/Lon with N/S and E/W direction letters
-            if (strlen(fields[2]) > 0) sprintf(gps_lat, "%s %s", fields[2], fields[3]);
-            if (strlen(fields[4]) > 0) sprintf(gps_lon, "%s %s", fields[4], fields[5]);
-            
-            strcpy(gps_fix,  fields[6]);
-            strcpy(gps_sats, fields[7]);
-            strcpy(gps_hdop, fields[8]);
-            strcpy(gps_alt,  fields[9]);
-            
-            if (gps_fix[0] == '0' || gps_fix[0] == '\0') 
-            {
-                printf("\r[Searching...] Sats in view: %s | HDOP: %s       ", gps_sats, gps_hdop);
-            } 
-            else 
-            {
-                printf("\r\n=== 3D GPS LOCK ACQUIRED ===\r\n");
-                printf("Time (UTC): %s\r\n", gps_time);
-                printf("Latitude  : %s\r\n", gps_lat);
-                printf("Longitude : %s\r\n", gps_lon);
-                printf("Altitude  : %s meters\r\n", gps_alt);
-                printf("Satellites: %s\r\n", gps_sats);
-                printf("Accuracy  : %s (HDOP)\r\n", gps_hdop);
-                printf("============================\r\n");
-            }
-        }
-    }
-}
 /* USER CODE END 0 */
 
 /**
@@ -181,50 +139,82 @@ int main(void)
   MX_USART2_UART_Init();
   MX_TIM3_Init();
   /* USER CODE BEGIN 2 */
-  char *msg2 = "\r\n--- STM32 Alive! UART2 (115200 baud) ---\r\n";
-  HAL_UART_Transmit(&huart2, (uint8_t*)msg2, strlen(msg2), HAL_MAX_DELAY);
+  /* 1. Initialize WS2812 RGB LED and force it OFF */
+  ws2812.htim = &htim3;
+  ws2812.TIM_CHANNEL = TIM_CHANNEL_4;
+  ws2812.brightness = 0;
+  WS2812_Init(&ws2812);
+  WS2812_Clear(&ws2812);
+  WS2812_Send(&ws2812);
+
+  /* 2. Check SE050 presence at 0x48 once and maintain PA1 LED */
+  HAL_Delay(100);
+  if (HAL_I2C_IsDeviceReady(&hi2c1, (uint16_t)(SE050_I2C_ADDR_7BIT << 1), 2, 5) == HAL_OK)
+  {
+      se050_detected = 1;
+      HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_SET);   // PA1 ON (SE050 Detected)
+  }
+  else
+  {
+      se050_detected = 0;
+      HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, GPIO_PIN_RESET); // PA1 OFF
+  }
+
+  /* 3. Initialize Battery ADC Driver */
+  adc_batt.hadc = &hadc1;
+  ADC_init(&adc_batt);
+
+  /* 4. Initialize E32 LoRa Driver (Fixed mode, Address: 0x0001, Channel: 0x06 / 868MHz, 2.4 kbps) */
+  e32_lora.uartHandle = &huart2;
+  e32_lora.m0_port    = LORA_M0_PORT;
+  e32_lora.m0_pin     = LORA_M0_PIN;
+  e32_lora.m1_port    = LORA_M1_PORT;
+  e32_lora.m1_pin     = LORA_M1_PIN;
+  e32_lora.aux_port   = LORA_AUX_PORT;
+  e32_lora.aux_pin    = LORA_AUX_PIN;
+  e32_init(&e32_lora);
+
+  /* 5. Initialize NEOM8N GPS Driver and start listening on UART1 */
+  neom8n.huart = &huart1;
+  NEOM8N_Init(&neom8n);
+  NEOM8N_ReadRaw(&neom8n);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  char nmea_buf[120];
-  int nmea_idx = 0;
-  
+
   while (1)
   {
-      uint8_t rx_byte;
-      
-      // Read 1 raw byte from UART1 (GPS) with a 0ms timeout (non-blocking)
-      if (HAL_UART_Receive(&huart1, &rx_byte, 1, 0) == HAL_OK)
-      {
-          // Mask out the 8th bit. (Fixes weird character corruption)
-          rx_byte &= 0x7F; 
-          
-          if (rx_byte == '\n' || rx_byte == '\r') 
-          {
-              if (nmea_idx > 0) 
-              {
-                  nmea_buf[nmea_idx] = '\0'; // Null-terminate the string
-                  parse_nmea(nmea_buf);      // Extract the data
-                  nmea_idx = 0;              // Reset for the next sentence
-              }
-          } 
-          else if (nmea_idx < sizeof(nmea_buf) - 1) 
-          {
-              nmea_buf[nmea_idx++] = rx_byte; // Add character to buffer
-          }
-      }
-      
-      // If an Overrun Error occurs (which can jam HAL), clear it
-      if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_ORE))
-      {
-          __HAL_UART_CLEAR_OREFLAG(&huart1);
-      }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-  }
+    uint32_t current_tick = HAL_GetTick();
+
+    // Transmit 22-byte compact telemetry packet every 1000 ms (1.0 second)
+    if (current_tick - last_telemetry_tx >= 1000)
+    {
+        last_telemetry_tx = current_tick;
+        packet_seq++;
+
+        Telemetry_Packet_t pkt;
+        pkt.target_addh = 0x00;
+        pkt.target_addl = 0x01;
+        pkt.target_chan = E32_FREQ_CHANNEL_BYTE; // 0x06 (868MHz)
+
+        pkt.payload.seq_num       = packet_seq;
+        pkt.payload.fix_status    = neom8n.nav.fix_status;
+        pkt.payload.satellites    = neom8n.nav.satellites;
+        pkt.payload.latitude      = neom8n.nav.latitude;
+        pkt.payload.longitude     = neom8n.nav.longitude;
+        pkt.payload.altitude      = neom8n.nav.altitude;
+        pkt.payload.speed_0_1_kmh = (uint16_t)(neom8n.nav.speed_kmh * 10.0f);
+        pkt.payload.flags         = neom8n.nav.has_fix ? 0x01 : 0x00;
+
+        e32_send(&e32_lora, &pkt, sizeof(pkt)); // Exactly 22 bytes!
+        HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_0);   // Toggle PA0 LED on transmit
+    }
   /* USER CODE END 3 */
+  }
 }
 
 /**
@@ -482,11 +472,15 @@ static void MX_DMA_Init(void)
 
   /* DMA controller clock enable */
   __HAL_RCC_DMA1_CLK_ENABLE();
+  __HAL_RCC_DMA2_CLK_ENABLE();
 
   /* DMA interrupt init */
   /* DMA1_Stream2_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(DMA1_Stream2_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(DMA1_Stream2_IRQn);
+  /* DMA2_Stream2_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA2_Stream2_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA2_Stream2_IRQn);
 
 }
 
@@ -511,6 +505,9 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOA, GPIO_PIN_0|GPIO_PIN_1, GPIO_PIN_RESET);
 
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_14|GPIO_PIN_15, GPIO_PIN_RESET);
+
   /*Configure GPIO pins : PA0 PA1 */
   GPIO_InitStruct.Pin = GPIO_PIN_0|GPIO_PIN_1;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
@@ -518,13 +515,52 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-  /* USER CODE BEGIN MX_GPIO_Init_2 */
+  /*Configure GPIO pins : PB14 PB15 */
+  GPIO_InitStruct.Pin = GPIO_PIN_14|GPIO_PIN_15;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
+  /*Configure GPIO pin : PB5 */
+  GPIO_InitStruct.Pin = GPIO_PIN_5;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /* USER CODE BEGIN MX_GPIO_Init_2 */
+  
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
+/**
+ * @brief GPS UART IDLE Event Callback: Feed burst into NEOM8N NMEA parser
+ */
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+    if (huart == &huart1 || huart->Instance == USART1)
+    {
+        if (Size > 0 && Size < NEOM8N_BUFFER_SIZE)
+        {
+            NEOM8N_ProcessBuffer(&neom8n, neom8n.rawBuffer, Size);
+        }
+        HAL_UARTEx_ReceiveToIdle_DMA(&huart1, neom8n.rawBuffer, NEOM8N_BUFFER_SIZE - 1);
+    }
+}
 
+/**
+ * @brief GPS UART Error Callback: Clears overrun flag and re-arms DMA
+ */
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart == &huart1 || huart->Instance == USART1)
+    {
+        __HAL_UART_CLEAR_OREFLAG(huart);
+        HAL_UARTEx_ReceiveToIdle_DMA(&huart1, neom8n.rawBuffer, NEOM8N_BUFFER_SIZE - 1);
+
+a    }
+}
 /* USER CODE END 4 */
 
 /**
